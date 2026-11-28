@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html>
+<head><title>Tracker App - Login</title>
+<style>
+body{font-family:Arial;text-align:center;background:#111;color:white;padding:15px}
+.box{background:#222;padding:22px;border-radius:20px;max-width:580px;margin:auto}
+.logo{width:90px;border-radius:50%}
+input,button,select{padding:12px;margin:6px;border-radius:10px;border:none;font-size:16px;width:92%}
+button{background:#4a00e0;color:white;cursor:pointer;font-weight:bold}
+button.greenBtn{background:#00aa00}
+button.redBtn{background:#ff3333}
+.tabs{display:flex;gap:8px;margin:12px 0}
+.tab{flex:1;padding:12px;border-radius:10px;background:#444;color:white;cursor:pointer;border:none;font-weight:bold}
+.tab.active{background:#4a00e0}
+.card{background:#333;padding:18px;border-radius:15px;margin:10px 0;cursor:pointer;text-align:left}
+.card h2{margin:5px 0}
+#left,#big{font-size:48px;font-weight:bold;margin:10px}
+#status,#timeStatus{font-size:19px;font-weight:bold;padding:12px;border-radius:10px;margin:10px 0}
+.green{color:#00ff00;background:#003300}
+.orange{color:orange;background:#3a2400;animation:blink 1s infinite}
+.red{color:red;background:#3a0000;animation:blink .5s infinite}
+@keyframes blink{50%{opacity:.2}}
+.bar-bg{background:#444;height:25px;border-radius:15px;overflow:hidden;margin:15px 0}
+#bar,#timeBar{height:100%;background:#00ff00;width:100%}
+.item{background:#333;padding:10px;margin:5px 0;border-radius:10px;display:flex;justify-content:space-between}
+.hidden{display:none}
+.link{color:#aaa;cursor:pointer;text-decoration:underline;font-size:14px}
+</style>
+</head>
+<body>
+
+<!-- ============ SCREEN 1: AUTH ============ -->
+<div class="box" id="authPage">
+<img src="/logo.png" class="logo">
+<h1>⏳💰 TRACKER APP</h1>
+<p id="authTitle">Welcome Back! Please Login</p>
+<input id="authUser" placeholder="Username e.g. eduh">
+<input id="authPass" type="password" placeholder="Password">
+<button id="mainAuthBtn" onclick="doLogin()">Login</button>
+<p id="authMsg" style="color:yellow;min-height:20px;"></p>
+<p class="link" id="switchLink" onclick="toggleAuth()">Don't have account? Click here to Register</p>
+</div>
+
+<!-- ============ SCREEN 2: WEBSITE AFTER LOGIN ============ -->
+<div class="box hidden" id="appPage">
+<p style="text-align:right;">Hello, <b id="showUser"></b> <button onclick="logout()" class="redBtn" style="width:auto;padding:6px 12px;">Logout</button></p>
+<h1>Welcome to Your Trackers</h1>
+
+<div class="tabs">
+<button class="tab active" id="tabBtnHome" onclick="showTab('home')">🏠 Home</button>
+<button class="tab" id="tabBtnBudget" onclick="showTab('budget')">💰 Budget</button>
+<button class="tab" id="tabBtnTime" onclick="showTab('time')">⏳ Time</button>
+</div>
+
+<!-- HOME TAB -->
+<div id="homeTab">
+<p>Choose what you want to track today:</p>
+<div class="card" onclick="showTab('budget')">
+<h2>💰 Budget Tracker</h2>
+<p id="homeBudgetText">Set your money and track spending</p>
+<p><b id="homeBudgetLeft">KSh 0 Left</b></p>
+</div>
+<div class="card" onclick="showTab('time')">
+<h2>⏳ Time Tracker</h2>
+<p id="homeTimeText">Track days left to your goal</p>
+<p><b id="homeTimeLeft">-- Days Left</b></p>
+</div>
+</div>
+
+<!-- BUDGET TAB -->
+<div id="budgetTab" class="hidden">
+<input type="number" id="total" placeholder="Total Money e.g. 2000">
+<button onclick="setBudget()">Set Budget</button>
+<div id="left">KSh 0 Left</div>
+<div class="bar-bg"><div id="bar"></div></div>
+<div id="status" class="green">🟢 GREEN</div>
+<p id="detail"></p>
+<hr>
+<h3>Add Expense</h3>
+<input id="name" placeholder="What did you spend on? e.g. Food">
+<input type="number" id="amount" placeholder="How much? e.g. 300">
+<select id="cat"><option>🍔 Food</option><option>📱 Bundles</option><option>🚌 Transport</option><option>🎮 Entertainment</option><option>📚 School</option><option>Other</option></select>
+<button onclick="addExpense()">+ Add Expense</button>
+<div id="list"></div>
+</div>
+
+<!-- TIME TAB -->
+<div id="timeTab" class="hidden">
+<input id="timeTitle" placeholder="Goal name e.g. December / Exam">
+<input type="date" id="timeEnd" value="2026-12-31">
+<button onclick="setTimeGoal()">Save Goal</button>
+<div id="big">-- Days Left</div>
+<div class="bar-bg"><div id="timeBar"></div></div>
+<div id="timeStatus" class="green">🟢 GREEN</div>
+<p id="timeDetail"></p>
+<p id="clock"></p>
+</div>
+</div>
+
+<script>
+let isRegister = false;
+let user = localStorage.getItem("bt_user") || "";
+let total=0, items=[];
+let timeTitle="December", timeEnd="2026-12-31";
+
+function toggleAuth(){
+  isRegister = !isRegister;
+  document.getElementById("authTitle").innerText = isRegister ? "Create New Account" : "Welcome Back! Please Login";
+  document.getElementById("mainAuthBtn").innerText = isRegister ? "Register" : "Login";
+  document.getElementById("mainAuthBtn").onclick = isRegister ? doSignup : doLogin;
+  document.getElementById("switchLink").innerText = isRegister ? "Already have account? Click here to Login" : "Don't have account? Click here to Register";
+}
+async function doSignup(){
+  let u=document.getElementById("authUser").value.trim(), p=document.getElementById("authPass").value;
+  if(!u||!p){ document.getElementById("authMsg").innerText="Type username and password!"; return; }
+  let r=await fetch("/api/signup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username:u,password:p})});
+  let d=await r.json();
+  if(r.ok){ document.getElementById("authMsg").innerText="✅ Account created for "+u+"! Now Login"; toggleAuth(); }
+  else document.getElementById("authMsg").innerText=d.detail;
+}
+async function doLogin(){
+  let u=document.getElementById("authUser").value.trim(), p=document.getElementById("authPass").value;
+  let r=await fetch("/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username:u,password:p})});
+  if(!r.ok){ document.getElementById("authMsg").innerText="❌ Wrong username or password"; return; }
+  user=u; localStorage.setItem("bt_user",u); openApp();
+}
+function openApp(){
+  document.getElementById("authPage").classList.add("hidden");
+  document.getElementById("appPage").classList.remove("hidden");
+  document.getElementById("showUser").innerText=user; loadBudget(); loadTime();
+}
+function logout(){ localStorage.removeItem("bt_user"); location.reload(); }
+function showTab(t){
+  ["home","budget","time"].forEach(x=>{
+    document.getElementById(x+"Tab").classList.toggle("hidden", x!==t);
+    document.getElementById("tabBtn"+x.charAt(0).toUpperCase()+x.slice(1)).classList.toggle("active", x===t);
+  });
+}
+
+// BUDGET
+async function setBudget(){
+  total=Number(document.getElementById("total").value);
+  await fetch("/api/set-budget",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username:user,total:total})});
+  loadBudget();
+}
+async function addExpense(){
+  let n=document.getElementById("name").value||document.getElementById("cat").value, a=Number(document.getElementById("amount").value);
+  if(!a) return alert("Type amount");
+  await fetch("/api/add-expense",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username:user,name:n,amount:a})});
+  document.getElementById("name").value=""; document.getElementById("amount").value=""; loadBudget();
+}
+async function loadBudget(){
+  let r=await fetch("/api/budget/"+user); let d=await r.json(); total=d.total; items=d.items; updateBudget();
+}
+function updateBudget(){
+  let spent=items.reduce((s,i)=>s+i.amount,0); let left=total-spent; if(left<0) left=0;
+  let pct=total>0?(left/total)*100:0;
+  document.getElementById("left").innerText="KSh "+left+" Left";
+  document.getElementById("homeBudgetLeft").innerText="KSh "+left+" Left";
+  document.getElementById("detail").innerText="Spent: KSh "+spent+" | Total: KSh "+total;
+  let bar=document.getElementById("bar"); bar.style.width=pct+"%"; let st=document.getElementById("status");
+  if(left<=0){st.innerText="🔴 MONEY FINISHED!";st.className="red";bar.style.background="red";}
+  else if(pct>50){st.innerText="🟢 GREEN - YOU HAVE MONEY";st.className="green";bar.style.background="#00ff00";}
+  else if(pct>20){st.innerText="🟠 ORANGE BLINKING - HALF GONE!";st.className="orange";bar.style.background="orange";}
+  else{st.innerText="🔴 RED BLINKING - ALMOST FINISHED!";st.className="red";bar.style.background="red";}
+  document.getElementById("list").innerHTML=items.slice().reverse().map(i=>`<div class="item"><span>${i.name}</span><b>- KSh ${i.amount}</b></div>`).join("");
+}
+
+// TIME
+async function setTimeGoal(){
+  timeTitle=document.getElementById("timeTitle").value||"My Goal"; timeEnd=document.getElementById("timeEnd").value;
+  await fetch("/api/set-time",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username:user,title:timeTitle,end_date:timeEnd})});
+  updateTime();
+}
+async function loadTime(){
+  let r=await fetch("/api/time/"+user); let d=await r.json(); timeTitle=d.title; timeEnd=d.end_date;
+  document.getElementById("timeTitle").value=timeTitle; document.getElementById("timeEnd").value=timeEnd; updateTime();
+}
+function updateTime(){
+  let now=new Date(); let end=new Date(timeEnd+"T23:59:59"); let diff=end-now;
+  document.getElementById("clock").innerText="Goal: "+timeTitle+" | Today: "+now.toDateString();
+  let big=document.getElementById("big"), st=document.getElementById("timeStatus"), bar=document.getElementById("timeBar");
+  if(diff<=0){ big.innerText="0 Days Left"; document.getElementById("homeTimeLeft").innerText="0 Days Left"; st.innerText="🔴 TIME HAS REACHED!"; st.className="red"; bar.style.width="0%"; bar.style.background="red"; return; }
+  let days=Math.ceil(diff/(1000*60*60*24));
+  let h=Math.floor((diff%(1000*60*60*24))/(1000*60*60)); let m=Math.floor((diff%(1000*60*60))/(1000*60)); let s=Math.floor((diff%(1000*60))/1000);
+  big.innerText=days+" Days Left"; document.getElementById("homeTimeLeft").innerText=days+" Days Left - "+timeTitle;
+  document.getElementById("timeDetail").innerText=days+"d : "+h+"h : "+m+"m : "+s+"s remaining";
+  let pct=(days/31)*100; if(pct>100) pct=100; bar.style.width=pct+"%";
+  if(days>15){ st.innerText="🟢 GREEN - YOU HAVE TIME"; st.className="green"; bar.style.background="#00ff00"; }
+  else if(days>10){ st.innerText="🟠 ORANGE BLINKING - HALF GONE!"; st.className="orange"; bar.style.background="orange"; }
+  else{ st.innerText="🔴 RED BLINKING - LESS THAN 10 DAYS!"; st.className="red"; bar.style.background="red"; }
+}
+setInterval(()=>{ if(user) updateTime(); },1000);
+if(user) openApp();
+</script>
+</body>
+</html>
